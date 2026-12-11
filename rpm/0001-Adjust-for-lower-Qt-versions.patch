@@ -9,7 +9,7 @@ Subject: [PATCH] Adjust for lower Qt versions.
  autotests/testevent.cpp             |  2 +-
  autotests/testfreebusy.cpp          |  2 +-
  autotests/testfreebusyperiod.cpp    |  4 ++
- autotests/testicalformat.cpp        |  8 +++-
+ autotests/testicalformat.cpp        | 12 ++++++
  autotests/testincidence.cpp         |  6 +--
  autotests/testmemorycalendar.cpp    |  2 +-
  autotests/testrecurtodo.cpp         |  5 +++
@@ -23,13 +23,13 @@ Subject: [PATCH] Adjust for lower Qt versions.
  src/calformat_p.h                   | 25 ------------
  src/icalformat.cpp                  | 32 +++------------
  src/icalformat.h                    |  9 +----
- src/icalformat_p.cpp                |  5 ++-
+ src/icalformat_p.cpp                |  7 ++++
  src/occurrenceiterator.cpp          |  1 +
  src/recurrencerule.cpp              | 32 +++++++++++++++
  src/utils_p.h                       |  8 ++++
- src/vcalformat.cpp                  | 16 ++------
+ src/vcalformat.cpp                  | 24 ++++++------
  src/vcalformat.h                    |  9 +----
- 25 files changed, 145 insertions(+), 136 deletions(-)
+ 25 files changed, 162 insertions(+), 133 deletions(-)
  delete mode 100644 src/calformat_p.h
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
@@ -123,7 +123,7 @@ index 8ffb3a999..2540395b8 100644
      FreeBusyPeriod p1(p1DateTime, duration);
      p1.setSummary(QStringLiteral("I can haz summary?"));
 diff --git a/autotests/testicalformat.cpp b/autotests/testicalformat.cpp
-index 54ba2c3cd..624538c18 100644
+index 54ba2c3cd..386ed84fa 100644
 --- a/autotests/testicalformat.cpp
 +++ b/autotests/testicalformat.cpp
 @@ -204,7 +204,11 @@ void ICalFormatTest::testAlarm()
@@ -138,21 +138,27 @@ index 54ba2c3cd..624538c18 100644
      Alarm::Ptr alarm = event->newAlarm();
      alarm->setType(Alarm::Display);
      alarm->setStartOffset(Duration(0));
-@@ -248,7 +252,7 @@ void ICalFormatTest::testDateTimeSerialization()
+@@ -248,7 +252,11 @@ void ICalFormatTest::testDateTimeSerialization()
      const QList<QByteArray> lines = output.split('\n');
      for (const QByteArray &line: lines) {
          if (line.startsWith(QByteArray("DTSTART"))) {
--            QCOMPARE(line.chopped(1), dtStartData);
++#if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
+             QCOMPARE(line.chopped(1), dtStartData);
++#else
 +            QCOMPARE(line.left(line.size() - 1), dtStartData);
++#endif
              break;
          }
      }
-@@ -325,7 +329,7 @@ void ICalFormatTest::testDateTime_data()
+@@ -325,7 +333,11 @@ void ICalFormatTest::testDateTime_data()
          << QDateTime(QDate(2019, 11, 13), QTime(13, 00), Qt::LocalTime);
      QTest::newRow("date")
          << QByteArray("DTSTART;VALUE=DATE:20191113")
--        << QDate(2019, 11, 13).startOfDay();
++#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+         << QDate(2019, 11, 13).startOfDay();
++#else
 +        << QDateTime(QDate(2019, 11, 13));
++#endif
      QTest::newRow("UTC time")
          << QByteArray("DTSTART:20191113T130000Z")
          << QDateTime(QDate(2019, 11, 13), QTime(13, 00), Qt::UTC);
@@ -769,7 +775,7 @@ index 3c1058cca..a857ca7d5 100644
  };
  
 diff --git a/src/icalformat_p.cpp b/src/icalformat_p.cpp
-index 62d5d022f..7ae98f051 100644
+index 62d5d022f..ba6987198 100644
 --- a/src/icalformat_p.cpp
 +++ b/src/icalformat_p.cpp
 @@ -28,6 +28,7 @@
@@ -780,16 +786,19 @@ index 62d5d022f..7ae98f051 100644
  
  #include "kcalendarcore_debug.h"
  
-@@ -1714,7 +1715,7 @@ void ICalFormatImpl::readIncidence(icalcomponent *parent, const Incidence::Ptr &
+@@ -1714,7 +1715,11 @@ void ICalFormatImpl::readIncidence(icalcomponent *parent, const Incidence::Ptr &
              // We can't change that -- in order to retain backwards compatibility.
              text = icalproperty_get_categories(p);
              const QString val = QString::fromUtf8(text);
--            const QStringList lstVal = val.split(QLatin1Char(','), Qt::SkipEmptyParts);
++#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+             const QStringList lstVal = val.split(QLatin1Char(','), Qt::SkipEmptyParts);
++#else
 +            const QStringList lstVal = val.split(QLatin1Char(','), QString::SkipEmptyParts);
++#endif
              for (const QString &cat : lstVal) {
                  // ensure no duplicates
                  if (!categories.contains(cat)) {
-@@ -2484,7 +2485,9 @@ QDateTime ICalFormatImpl::readICalDateTimeProperty(icalproperty *p, const ICalTi
+@@ -2484,7 +2489,9 @@ QDateTime ICalFormatImpl::readICalDateTimeProperty(icalproperty *p, const ICalTi
              break;
          }
      } // end of ICAL_X_PROPERTY
@@ -954,7 +963,7 @@ index ad43cd2d4..e87ea853c 100644
  
  #endif
 diff --git a/src/vcalformat.cpp b/src/vcalformat.cpp
-index 9235404a3..60fbc77df 100644
+index 9235404a3..6009d39c6 100644
 --- a/src/vcalformat.cpp
 +++ b/src/vcalformat.cpp
 @@ -23,7 +23,6 @@
@@ -1013,7 +1022,19 @@ index 9235404a3..60fbc77df 100644
      VObject *vo = nullptr;
      VObjectIterator voi;
      char *s = nullptr;
-@@ -641,7 +638,6 @@ Todo::Ptr VCalFormat::VTodoToEvent(VObject *vtodo)
+@@ -340,7 +337,11 @@ Todo::Ptr VCalFormat::VTodoToEvent(VObject *vtodo)
+         const int tmpStrLen = tmpStr.length();
+         if (tmpStrLen > 0) {
+             tmpStr = tmpStr.toUpper();
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+             QStringView prefix = QStringView(tmpStr).left(2);
++#else
++            QStringRef prefix = tmpStr.leftRef(2);
++#endif
+ 
+             // first, read the type of the recurrence
+             recurrenceTypeAbbrLen = 1;
+@@ -641,7 +642,6 @@ Todo::Ptr VCalFormat::VTodoToEvent(VObject *vtodo)
  
  Event::Ptr VCalFormat::VEventToEvent(VObject *vevent)
  {
@@ -1021,7 +1042,19 @@ index 9235404a3..60fbc77df 100644
      VObject *vo = nullptr;
      VObjectIterator voi;
      char *s = nullptr;
-@@ -1216,7 +1212,6 @@ QString VCalFormat::qDateToISO(const QDate &qd)
+@@ -785,7 +785,11 @@ Event::Ptr VCalFormat::VEventToEvent(VObject *vevent)
+         const int tmpStrLen = tmpStr.length();
+         if (tmpStrLen > 0) {
+             tmpStr = tmpStr.toUpper();
++#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+             const QStringView prefix(tmpStr.left(2));
++#else
++            const QStringRef prefix = tmpStr.leftRef(2);
++#endif
+ 
+             // first, read the type of the recurrence
+             recurrenceTypeAbbrLen = 1;
+@@ -1216,7 +1220,6 @@ QString VCalFormat::qDateToISO(const QDate &qd)
  
  QString VCalFormat::qDateTimeToISO(const QDateTime &dt, bool zulu)
  {
@@ -1029,7 +1062,7 @@ index 9235404a3..60fbc77df 100644
      if (!dt.isValid()) {
          return QString();
      }
-@@ -1242,7 +1237,6 @@ QString VCalFormat::qDateTimeToISO(const QDateTime &dt, bool zulu)
+@@ -1242,7 +1245,6 @@ QString VCalFormat::qDateTimeToISO(const QDateTime &dt, bool zulu)
  
  QDateTime VCalFormat::ISOToQDateTime(const QString &dtStr)
  {
@@ -1037,7 +1070,7 @@ index 9235404a3..60fbc77df 100644
  #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
      auto noAllocString = QStringView{dtStr};
  #else
-@@ -1360,7 +1354,6 @@ bool VCalFormat::parseTZOffsetISO8601(const QString &s, int &result)
+@@ -1360,7 +1362,6 @@ bool VCalFormat::parseTZOffsetISO8601(const QString &s, int &result)
  // that is used internally in the VCalFormat.
  void VCalFormat::populate(VObject *vcal, bool deleted, const QString &notebook)
  {
@@ -1045,7 +1078,7 @@ index 9235404a3..60fbc77df 100644
      Q_UNUSED(notebook);
      // this function will populate the caldict dictionary and other event
      // lists. It turns vevents into Events and then inserts them.
-@@ -1708,7 +1701,6 @@ void VCalFormat::readCustomProperties(VObject *o, const Incidence::Ptr &i)
+@@ -1708,7 +1709,6 @@ void VCalFormat::readCustomProperties(VObject *o, const Incidence::Ptr &i)
  
  void VCalFormat::writeCustomProperties(VObject *o, const Incidence::Ptr &i)
  {
@@ -1053,7 +1086,7 @@ index 9235404a3..60fbc77df 100644
      const QMap<QByteArray, QString> custom = i->customProperties();
      for (auto cIt = custom.cbegin(); cIt != custom.cend(); ++cIt) {
          const QByteArray property = cIt.key();
-@@ -1720,11 +1712,9 @@ void VCalFormat::writeCustomProperties(VObject *o, const Incidence::Ptr &i)
+@@ -1720,11 +1720,9 @@ void VCalFormat::writeCustomProperties(VObject *o, const Incidence::Ptr &i)
      }
  }
  
