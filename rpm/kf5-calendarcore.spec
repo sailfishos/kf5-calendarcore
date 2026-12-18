@@ -15,8 +15,7 @@ BuildRequires:  pkgconfig(libical)
 BuildRequires:  extra-cmake-modules >= 5.90.0
 
 Patch1: 0001-Adjust-for-lower-Qt-versions.patch
-Patch2: 0002-Revert-Port-QStringRef-deprecated-to-QStringView.patch
-Patch3: 0003-Bypass-bug-in-Qt5.6-nextTransition.patch
+Patch2: 0002-Bypass-bug-in-Qt5.6-nextTransition.patch
 
 %description
 KDE Framework calendar core library

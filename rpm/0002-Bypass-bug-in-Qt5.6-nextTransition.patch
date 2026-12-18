@@ -16,7 +16,7 @@ instead of September.
  1 file changed, 6 insertions(+), 1 deletion(-)
 
 diff --git a/src/icaltimezones.cpp b/src/icaltimezones.cpp
-index 6a565daf6..41431cfc1 100644
+index 6a565daf6..e05daa094 100644
 --- a/src/icaltimezones.cpp
 +++ b/src/icaltimezones.cpp
 @@ -185,7 +185,12 @@ icalcomponent *ICalTimeZoneParser::icalcomponentFromQTimeZone(const QTimeZone &t
